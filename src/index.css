@@ -1,0 +1,75 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Manrope', system-ui, sans-serif;
+  --color-paper: #fff7f8;
+  --color-ink: #382320;
+  --color-muted: #72504b;
+  --color-clay: #8c5e58;
+  --color-clay-deep: #62413d;
+  --color-blush: #ffa69e;
+  --color-salmon: #ff7e6b;
+  --color-mint: #a9f0d1;
+  --color-line: #efd9d9;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-paper font-sans text-ink;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-clay);
+    outline-offset: 3px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@utility shell {
+  width: min(100% - clamp(2rem, 8vw, 9rem), 1200px);
+  margin-inline: auto;
+}
+
+@utility panel {
+  @apply rounded-[24px] border border-line bg-white shadow-[0_8px_24px_#8c5e580a];
+}
+
+@utility no-spinner {
+  appearance: textfield;
+  &::-webkit-inner-spin-button, &::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}
+
+@utility oz-progress {
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-paper);
+  color: var(--color-mint);
+  &::-webkit-progress-bar {
+    background: var(--color-paper);
+    border-radius: 999px;
+  }
+  &::-webkit-progress-value {
+    background: var(--color-mint);
+    border-radius: 999px;
+  }
+  &::-moz-progress-bar {
+    background: var(--color-mint);
+    border-radius: 999px;
+  }
+}

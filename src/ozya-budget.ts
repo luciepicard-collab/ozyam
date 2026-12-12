@@ -31,6 +31,11 @@ export const choices = {
     { label: 'Équilibré', note: 'Photo, musique et décoration', value: 1 },
     { label: 'Plus complet', note: 'Des prestations plus poussées', value: 1.6 },
   ],
+  vin: [
+    { label: 'Pas de vin d’honneur', note: 'On passe directement au repas', value: 0 },
+    { label: 'Vin d’honneur simple', note: 'Boissons et quelques bouchées', value: 9 },
+    { label: 'Vin d’honneur complet', note: 'Cocktail salé et sucré, boissons variées', value: 22 },
+  ],
   diy: [
     { label: 'Très peu', note: 'Nous déléguons l’essentiel', value: 0 },
     { label: 'Quelques éléments', note: 'Papeterie et quelques décors', value: 0.22 },
@@ -38,7 +43,7 @@ export const choices = {
   ],
 }
 
-export const initialAnswers = { guests: 80, format: 1, venue: 1, region: 0, meal: 1, drinks: 1, service: 1, diy: 0 }
+export const initialAnswers = { guests: 80, format: 1, venue: 1, region: 0, meal: 1, drinks: 1, service: 1, diy: 0, vin: 1 }
 export type Answers = typeof initialAnswers
 export const stages = ['Votre mariage', 'Le lieu', 'Repas et boissons', 'Les prestations']
 export const posts = [
@@ -48,6 +53,8 @@ export const posts = [
   { id: 'photo', label: 'Photo et musique', icon: 'calendar', color: '#A9F0D1' },
   { id: 'deco', label: 'Décoration et papeterie', icon: 'spark', color: '#FFA69E' },
   { id: 'tenues', label: 'Tenues et accessoires', icon: 'wallet', color: '#8C5E58' },
+  { id: 'vin', label: 'Vin d’honneur', icon: 'spark', color: '#FFA69E' },
+  { id: 'autres', label: 'Transport, voyage et divers', icon: 'calendar', color: '#8C5E58' },
 ] as const
 export type Overrides = Partial<Record<(typeof posts)[number]['id'], number>>
 
@@ -63,6 +70,8 @@ export function estimate(a: Answers, overrides: Overrides, margin: number) {
     photo: 2300 * service * format,
     deco: (450 + 6 * a.guests) * service * (1 - diy) * format,
     tenues: 1100 * service,
+    vin: a.guests * choices.vin[a.vin].value * region,
+    autres: 0,
   }
   const lines = posts.map(post => ({ ...post, amount: overrides[post.id] ?? Math.round(base[post.id]) }))
   const fixed = lines.reduce((sum, line) => sum + (overrides[line.id] === undefined ? 0 : line.amount), 0)

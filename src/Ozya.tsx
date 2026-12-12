@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, money } from './App'
 import { AccountForm, Dashboard, Guests, Providers, Scenarios, useExtras } from './Espace'
+import { Detaille } from './Detaille'
+import { LoginForm, useCloud } from './Cloud'
 import { choices, estimate, exportBudget, initialAnswers, stages, type Answers, type Overrides } from './ozya-budget'
 
 const button = 'inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-salmon px-5 py-2.5 text-center text-sm font-bold text-ink hover:bg-blush'
@@ -176,7 +178,7 @@ function Summary({ result, count, margin }: { result: ReturnType<typeof estimate
     <div className="p-5 sm:p-6">
       <p className="text-sm font-bold">Répartition des dépenses</p>
       <div aria-hidden="true" className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-paper">{result.lines.filter(line => line.amount > 0).map(line => <span key={line.id} style={{ width: `${line.amount / result.subtotal * 100}%`, backgroundColor: line.color }} />)}</div>
-      <dl className="mt-4 grid gap-2.5 text-sm">{result.lines.map(line => <div className="flex justify-between gap-2" key={line.id}><dt className="flex items-baseline gap-2 text-muted"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: line.color }} />{line.label}</dt><dd className="shrink-0 font-bold tabular-nums">{money(line.amount)}</dd></div>)}<div className="flex justify-between gap-2 border-t border-line pt-2.5"><dt className="text-muted">Imprévus ({margin} %)</dt><dd className="shrink-0 font-bold">{money(result.contingency)}</dd></div></dl>
+      <dl className="mt-4 grid gap-2.5 text-sm">{result.lines.filter(line => line.amount > 0).map(line => <div className="flex justify-between gap-2" key={line.id}><dt className="flex items-baseline gap-2 text-muted"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: line.color }} />{line.label}</dt><dd className="shrink-0 font-bold tabular-nums">{money(line.amount)}</dd></div>)}<div className="flex justify-between gap-2 border-t border-line pt-2.5"><dt className="text-muted">Imprévus ({margin} %)</dt><dd className="shrink-0 font-bold">{money(result.contingency)}</dd></div></dl>
     </div>
   </aside>
 }
@@ -197,7 +199,7 @@ function Ozya() {
   const pageTitle = useRef<HTMLHeadingElement>(null)
   const stepTitle = useRef<HTMLHeadingElement>(null)
   const lastPage = useRef('')
-  const page = hash === '#simulateur' ? 'simulateur' : hash === '#connexion' ? 'connexion' : hash === '#compte' ? 'compte' : hash.startsWith('#espace') ? 'espace' : 'accueil'
+  const page = hash === '#simulateur' ? 'simulateur' : hash === '#simulateur-detaille' ? 'detaille' : hash === '#connexion' ? 'connexion' : hash === '#compte' ? 'compte' : hash.startsWith('#espace') ? 'espace' : 'accueil'
   const prep = hash === '#espace/preparatifs'
   const tab = hash.startsWith('#espace/') && !prep ? hash.slice(8) : ''
   const result = estimate(answers, overrides, margin ?? 0)
@@ -208,6 +210,11 @@ function Ozya() {
     setHasBudget(true)
   }
 
+  const cloud = useCloud({ answers, overrides, margin, target, hasBudget, tasks, guests: extras.guests, providers: extras.providers, couple: extras.couple }, s => {
+    setAnswers(s.answers); setGuestInput(s.answers.guests); setOverrides(s.overrides); setMargin(s.margin); setTarget(s.target); setHasBudget(s.hasBudget)
+    setTasks(s.tasks); nextTask.current = Math.max(4, ...s.tasks.map(task => task.id + 1)); extras.setGuests(s.guests); extras.setProviders(s.providers); extras.setCouple(s.couple)
+  })
+
   useEffect(() => {
     const update = () => setHash(window.location.hash)
     window.addEventListener('hashchange', update)
@@ -215,7 +222,7 @@ function Ozya() {
   }, [])
 
   useEffect(() => {
-    document.title = page === 'simulateur' ? 'Simulateur de budget · OZYA.M' : page === 'espace' || page === 'connexion' || page === 'compte' ? 'Mon espace mariage · OZYA.M' : 'OZYA.M — Votre budget mariage'
+    document.title = page === 'simulateur' || page === 'detaille' ? 'Simulateur de budget · OZYA.M' : page === 'espace' || page === 'connexion' || page === 'compte' ? 'Mon espace mariage · OZYA.M' : 'OZYA.M — Votre budget mariage'
     document.documentElement.lang = 'fr'
     if (['#comment-ca-marche', '#conseils', '#le-projet'].includes(hash)) document.getElementById(hash.slice(1))?.scrollIntoView()
     else if (lastPage.current && lastPage.current !== page) {
@@ -247,6 +254,7 @@ function Ozya() {
         </nav>
         <div className="flex flex-wrap items-center gap-x-3">
           <a href={page === 'espace' ? '#espace' : '#connexion'} aria-current={page === 'espace' || page === 'connexion' ? 'page' : undefined} className="inline-flex min-h-11 items-center text-sm font-bold text-clay-deep hover:underline">{page === 'espace' ? 'Mon espace' : 'Se connecter'}</a>
+          {cloud.user && <button type="button" onClick={cloud.signOut} className="inline-flex min-h-11 items-center text-sm font-bold text-clay-deep hover:underline">Se déconnecter</button>}
           <a href="#simulateur" className={`${button} min-h-11 px-4`}>Commencer gratuitement <Icon name="arrow" size={16} /></a>
         </div>
       </div>
@@ -259,14 +267,16 @@ function Ozya() {
           <Tag mint>Espace de démonstration</Tag>
           <h1 ref={pageTitle} tabIndex={-1} className={`${heading} mt-3 text-3xl sm:text-4xl`}>Accéder à mon espace</h1>
           <p className="mt-3 text-base leading-relaxed text-muted">Aucun compte n’est nécessaire pour essayer le prototype. Vous retrouverez les données de votre session en cours, jusqu’au rechargement de la page.</p>
-          <a href="#espace" className={`${button} mt-5`}>Ouvrir mon espace <Icon name="arrow" size={17} /></a>
+          {cloud.enabled ? <LoginForm cloud={cloud} /> : <a href="#espace" className={`${button} mt-5`}>Ouvrir mon espace <Icon name="arrow" size={17} /></a>}
         </div>
       </section>}
-      {page === 'compte' && <section className="shell min-h-[65vh] py-12 sm:py-16"><div className="panel mx-auto max-w-lg p-6 sm:p-8"><Tag mint>Gratuit</Tag><h1 ref={pageTitle} tabIndex={-1} className={`${heading} mt-3 text-3xl sm:text-4xl`}>Créer mon espace</h1><p className="mt-3 text-base text-muted">Retrouvez votre estimation, vos invités et vos prestataires au même endroit.</p><AccountForm couple={extras.couple} onSave={extras.setCouple} /></div></section>}
+      {page === 'compte' && <section className="shell min-h-[65vh] py-12 sm:py-16"><div className="panel mx-auto max-w-lg p-6 sm:p-8"><Tag mint>Gratuit</Tag><h1 ref={pageTitle} tabIndex={-1} className={`${heading} mt-3 text-3xl sm:text-4xl`}>Créer mon espace</h1><p className="mt-3 text-base text-muted">Retrouvez votre estimation, vos invités et vos prestataires au même endroit.</p><AccountForm couple={extras.couple} onSave={extras.setCouple} cloud={cloud} /></div></section>}
+      {page === 'detaille' && <Detaille titleRef={pageTitle} onApply={(g, o, m) => { setAnswers(a => ({ ...a, guests: g })); setGuestInput(g); setOverrides(o); setMargin(m); saveBudget(); window.location.hash = '#espace' }} />}
       {page === 'simulateur' && <section className="shell min-h-[70vh] py-9 sm:py-12">
         <Tag mint><Icon name="calculator" size={15} /> Simulateur gratuit</Tag>
         <h1 className={`${heading} mt-3 text-[clamp(2.3rem,5vw,4.1rem)] leading-tight`} ref={pageTitle} tabIndex={-1}>Estimez le coût de votre mariage</h1>
         <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted">Indiquez vos envies, pas vos tarifs. Nous construisons une première estimation à partir de vos réponses.</p>
+        <p className="mt-3 text-sm text-muted">Vous préférez plus de précision (vin d’honneur, soirée, prestataires) ? <a className="font-bold text-clay-deep underline" href="#simulateur-detaille">Essayer le simulateur détaillé</a></p>
         <div className="mt-7 grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)]">
           <div className="panel p-4 sm:p-7">
             <nav aria-label="Étapes du simulateur" className="mb-6">
@@ -288,7 +298,7 @@ function Ozya() {
                   </div>{group('format', 'Quel format vous ressemble ?')}
                 </>}
                 {step === 1 && <>{group('venue', 'Type de lieu')}<label className="grid gap-2 text-sm font-bold">Région<select className={`${field} font-medium`} value={answers.region} onChange={event => setAnswers({ ...answers, region: Number(event.currentTarget.value) })}>{choices.region.map((option, i) => <option key={option.label} value={i}>{option.label}</option>)}</select></label></>}
-                {step === 2 && <>{group('meal', 'Formule de repas')}{group('drinks', 'Formule de boissons')}</>}
+                {step === 2 && <>{group('vin', 'Vin d’honneur')}{group('meal', 'Formule de repas')}{group('drinks', 'Formule de boissons')}</>}
                 {step === 3 && <>{group('service', 'Photo, musique, tenues et décoration')}{group('diy', 'Quelle place pour le fait-maison ?')}</>}
               </div>
             </> : <>
@@ -320,7 +330,7 @@ function Ozya() {
       {page === 'espace' && <section className="shell min-h-[70vh] py-9 sm:py-12">
         <Tag mint><Icon name="rings" size={16} /> Votre espace mariage</Tag>
         <h1 ref={pageTitle} tabIndex={-1} className={`${heading} mt-3 text-[clamp(2.3rem,5vw,4.1rem)] leading-tight`}>Mon espace mariage</h1>
-        <p className="mt-2 text-base text-muted">Plan de table, jour J, ressources et paramètres arrivent bientôt. Retrouvez votre budget et vos préparatifs. Vos données restent sur cette page jusqu’à son rechargement.</p>
+        <p className="mt-2 text-base text-muted">Plan de table, jour J, ressources et paramètres arrivent bientôt. Retrouvez votre budget et vos préparatifs. {cloud.enabled ? (cloud.user ? `Compte connecté : ${cloud.status === 'error' ? 'enregistrement impossible, vérifiez votre connexion.' : cloud.status === 'saving' ? 'enregistrement…' : 'modifications enregistrées automatiquement.'}` : 'Connectez-vous pour conserver votre projet.') : 'Vos données restent sur cette page jusqu’à son rechargement.'}</p>
         <nav aria-label="Sections de mon espace" className="mt-5 flex flex-wrap gap-2">
           <a className={tab === 'tableau' ? button : secondary} href="#espace/tableau"><Icon name="chart" size={17} /> Tableau de bord</a>
           <a className={!prep && !tab ? button : secondary} href="#espace" aria-current={!prep && !tab ? 'page' : undefined}><Icon name="wallet" size={17} /> Mon budget</a>

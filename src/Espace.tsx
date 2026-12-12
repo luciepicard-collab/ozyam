@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Icon, money } from './App'
 import { estimate, type Answers, type Overrides } from './ozya-budget'
+import type { Cloud } from './Cloud'
 
 const button = 'inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-salmon px-5 py-2.5 text-center text-sm font-bold text-ink hover:bg-blush'
 const secondary = 'inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl border border-clay/45 bg-white px-5 py-2.5 text-center text-sm font-bold text-ink hover:bg-paper'
@@ -10,7 +11,7 @@ const heading = 'font-display font-extrabold tracking-[-.047em] text-ink'
 export type Guest = { id: number; name: string; group: string; adults: number; kids: number; status: 'attente' | 'oui' | 'non' }
 export type Provider = { id: number; name: string; category: string; quote: number; deposit: number; status: string }
 export type Couple = { name: string; partner: string; date: string }
-type Task = { id: number; text: string; done: boolean }
+export type Task = { id: number; text: string; done: boolean }
 
 export function useExtras() {
   const [couple, setCouple] = useState<Couple>({ name: '', partner: '', date: '' })
@@ -42,15 +43,29 @@ export function Scenarios({ answers, overrides, margin }: { answers: Answers; ov
   </section>
 }
 
-export function AccountForm({ couple, onSave }: { couple: Couple; onSave: (c: Couple) => void }) {
+export function AccountForm({ couple, onSave, cloud }: { couple: Couple; onSave: (c: Couple) => void; cloud?: Cloud }) {
   const [draft, setDraft] = useState(couple)
-  return <form className="mt-5 grid gap-3.5" onSubmit={e => { e.preventDefault(); onSave(draft); window.location.hash = '#espace/tableau' }}>
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [message, setMessage] = useState('')
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (cloud?.enabled && !cloud.user) {
+      const result = await cloud.signUp(email, password, draft)
+      if (result.error) { setMessage(result.error); return }
+      if (result.needsConfirm) { setMessage('Un e-mail de confirmation vient de vous être envoyé. Cliquez sur le lien, puis connectez-vous.'); return }
+    }
+    onSave(draft)
+    window.location.hash = '#espace/tableau'
+  }
+  return <form className="mt-5 grid gap-3.5" onSubmit={submit}>
     <label className="grid gap-1.5 text-sm font-bold">Votre prénom<input className={field} required value={draft.name} onChange={e => setDraft({ ...draft, name: e.currentTarget.value })} /></label>
-    <label className="grid gap-1.5 text-sm font-bold">Adresse e-mail<input className={field} type="email" required /></label>
-    <label className="grid gap-1.5 text-sm font-bold">Mot de passe<input className={field} type="password" minLength={8} required /></label>
+    <label className="grid gap-1.5 text-sm font-bold">Adresse e-mail<input className={field} type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.currentTarget.value)} /></label>
+    <label className="grid gap-1.5 text-sm font-bold">Mot de passe (8 caractères minimum)<input className={field} type="password" minLength={8} required autoComplete="new-password" value={password} onChange={e => setPassword(e.currentTarget.value)} /></label>
     <label className="grid gap-1.5 text-sm font-bold">Prénom de votre partenaire (facultatif)<input className={field} value={draft.partner} onChange={e => setDraft({ ...draft, partner: e.currentTarget.value })} /></label>
     <label className="grid gap-1.5 text-sm font-bold">Date du mariage (facultative)<input className={field} type="date" value={draft.date} onChange={e => setDraft({ ...draft, date: e.currentTarget.value })} /></label>
-    <p className="text-sm text-muted">Prototype : rien n’est envoyé ni enregistré sur un serveur. Votre simulation est conservée tant que la page reste ouverte. L’espace partagé à deux sera relié plus tard.</p>
+    {message && <p role="alert" className="rounded-xl bg-mint px-4 py-3 text-sm font-bold">{message}</p>}
+    <p className="text-sm text-muted">{cloud?.enabled ? 'Votre projet est enregistré sur votre compte et modifiable à tout moment. Déjà un compte ? Connectez-vous depuis le menu.' : 'Mode démonstration : rien n’est enregistré sur un serveur.'}</p>
     <button className={button} type="submit">Créer mon espace gratuit <Icon name="arrow" size={17} /></button>
   </form>
 }
